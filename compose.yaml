@@ -1,0 +1,11 @@
+services:
+  x-image-metadata:
+    build:
+      context: .
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./images:/app/images
+      - ./logs:/app/logs
+    command: ["sync"]

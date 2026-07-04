@@ -1,0 +1,11 @@
+.git
+.agents
+.venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+data/*.db
+data/sync_state.json
+images
+logs/*.log

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "x-image-metadata"
+version = "0.1.0"
+description = "Archive photo media from followed X accounts using the official X API."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "requests>=2.32.0,<3",
+]
+
+[tool.setuptools]
+packages = ["src"]
