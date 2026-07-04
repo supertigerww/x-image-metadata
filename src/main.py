@@ -36,7 +36,17 @@ def build_parser() -> argparse.ArgumentParser:
     sync_parser = subparsers.add_parser("sync", help="Run an incremental sync.")
     sync_parser.add_argument("--dry-run", action="store_true", help="Do not download or persist sync state.")
     sync_parser.add_argument("--max-users", type=int, help="Override MAX_USERS_PER_RUN for this run.")
-    sync_parser.add_argument("--username", type=str, help="Process only one followed username.")
+    sync_parser.add_argument(
+        "--username",
+        type=str,
+        help="Process only one username. Kept for convenience; --account can be repeated.",
+    )
+    sync_parser.add_argument(
+        "--account",
+        dest="accounts",
+        action="append",
+        help="Specify one target username to sync. Repeat for multiple accounts.",
+    )
 
     subparsers.add_parser("stats", help="Print archive statistics.")
     return parser
@@ -47,6 +57,11 @@ def main() -> None:
 
     parser = build_parser()
     args = parser.parse_args()
+
+    cli_accounts = [account.strip().lstrip("@") for account in getattr(args, "accounts", []) or []]
+    selected_usernames = cli_accounts or (
+        [args.username.strip().lstrip("@")] if getattr(args, "username", None) else []
+    )
 
     require_api_credentials = args.command == "sync"
     dry_run_override = args.dry_run if getattr(args, "dry_run", False) else None
@@ -109,7 +124,9 @@ def main() -> None:
         downloader=downloader,
         state_store=state_store,
     )
-    summary = sync_service.run(username_filter=args.username)
+    if not selected_usernames:
+        selected_usernames = list(settings.target_usernames)
+    summary = sync_service.run(target_usernames=selected_usernames or None)
     print(f"Users checked: {summary.users_checked}")
     print(f"Posts seen: {summary.posts_seen}")
     print(f"Photos downloaded: {summary.photos_downloaded}")

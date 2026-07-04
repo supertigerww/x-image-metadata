@@ -18,6 +18,12 @@ def _parse_optional_int(value: str | None) -> int | None:
     return int(value)
 
 
+def _parse_csv_list(value: str | None) -> list[str]:
+    if value is None or not value.strip():
+        return []
+    return [item.strip().lstrip("@") for item in value.split(",") if item.strip()]
+
+
 def _load_dotenv_if_present(path: Path = Path(".env")) -> None:
     if not path.exists():
         return
@@ -41,6 +47,7 @@ class Settings:
     out_dir: Path
     db_path: Path
     state_path: Path
+    target_usernames: tuple[str, ...]
     max_users_per_run: int | None
     max_posts_per_user: int
     sleep_between_users_seconds: float
@@ -69,12 +76,11 @@ class Settings:
 
         if require_api_credentials and not bearer_token:
             raise ValueError("X_BEARER_TOKEN is required.")
-        if require_api_credentials and not x_user_id:
-            raise ValueError("X_USER_ID is required.")
 
         out_dir = Path(os.getenv("OUT_DIR", "./images")).expanduser()
         db_path = Path(os.getenv("DB_PATH", "./data/x_assets.db")).expanduser()
         state_path = Path(os.getenv("STATE_PATH", "./data/sync_state.json")).expanduser()
+        target_usernames = tuple(_parse_csv_list(os.getenv("TARGET_USERNAMES")))
         max_users_per_run = _parse_optional_int(os.getenv("MAX_USERS_PER_RUN"))
         max_posts_per_user = int(os.getenv("MAX_POSTS_PER_USER", "100"))
         sleep_between_users_seconds = float(
@@ -93,6 +99,7 @@ class Settings:
             out_dir=out_dir,
             db_path=db_path,
             state_path=state_path,
+            target_usernames=target_usernames,
             max_users_per_run=max_users_per_run,
             max_posts_per_user=max_posts_per_user,
             sleep_between_users_seconds=sleep_between_users_seconds,

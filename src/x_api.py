@@ -17,6 +17,7 @@ class XApiClient:
     """Minimal X API v2 client for followed users and user timelines."""
 
     FOLLOWING_FIELDS = ["id", "name", "username", "protected"]
+    USER_FIELDS = ["id", "name", "username", "protected"]
     TWEET_FIELDS = ["id", "text", "created_at", "author_id", "attachments", "lang"]
     EXPANSIONS = ["attachments.media_keys"]
     MEDIA_FIELDS = [
@@ -85,6 +86,35 @@ class XApiClient:
                 break
 
         return users[:max_users] if max_users is not None else users
+
+    def get_users_by_usernames(self, usernames: list[str]) -> list[dict[str, Any]]:
+        """Resolve one or more usernames to user objects."""
+
+        if not usernames:
+            return []
+
+        users: list[dict[str, Any]] = []
+        for start in range(0, len(usernames), 100):
+            chunk = usernames[start : start + 100]
+            payload = self._request_json(
+                "GET",
+                "/users/by",
+                params={
+                    "usernames": ",".join(chunk),
+                    "user.fields": ",".join(self.USER_FIELDS),
+                },
+            )
+            users.extend(payload.get("data", []))
+
+            errors = payload.get("errors", [])
+            if errors:
+                missing = ", ".join(
+                    str(error.get("value") or error.get("detail") or "unknown")
+                    for error in errors
+                )
+                LOGGER.warning("Some target usernames could not be resolved: %s", missing)
+
+        return users
 
     def get_user_tweets(
         self,

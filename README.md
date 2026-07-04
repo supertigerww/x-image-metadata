@@ -46,10 +46,11 @@ pip install -e .
 ## Environment Variables
 
 - `X_BEARER_TOKEN`: X API bearer token.
-- `X_USER_ID`: Your X user ID.
+- `X_USER_ID`: Your X user ID. Required for full-following syncs, optional when you use `TARGET_USERNAMES` or `--account`.
 - `OUT_DIR`: Output media directory. Defaults to `./images`.
 - `DB_PATH`: SQLite path. Defaults to `./data/x_assets.db`.
 - `STATE_PATH`: JSON checkpoint path. Defaults to `./data/sync_state.json`.
+- `TARGET_USERNAMES`: Optional comma-separated usernames to sync directly, without scanning your full following list.
 - `MAX_USERS_PER_RUN`: Optional cap for followed users per run.
 - `MAX_POSTS_PER_USER`: Defaults to `100`.
 - `SLEEP_BETWEEN_USERS_SECONDS`: Defaults to `1`.
@@ -75,11 +76,13 @@ Useful options:
 python -m src.main sync --dry-run
 python -m src.main sync --max-users 5
 python -m src.main sync --username some_account
+python -m src.main sync --account some_account --account another_account
 ```
 
 Notes:
 
 - `--dry-run` fetches and logs what would be processed, but does not download files or advance incremental sync state.
+- `--account` or `TARGET_USERNAMES` lets you sync only specific usernames and skips the full following-list lookup.
 - By default the sync excludes retweets and replies.
 - Photos are saved as `.jpg`, and videos use the highest-bitrate downloadable `video/*` variant exposed by the X API response when available.
 - A JSON state file tracks the current user, tweet, and media key so interrupted runs can resume from the in-progress user on the next sync.

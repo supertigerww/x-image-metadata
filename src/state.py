@@ -19,6 +19,7 @@ class SyncState:
     updated_at: str | None = None
     run_started_at: str | None = None
     username_filter: str | None = None
+    target_usernames: list[str] | None = None
     resumed_from_user_id: str | None = None
     current_user_id: str | None = None
     current_username: str | None = None
@@ -40,6 +41,7 @@ class SyncState:
             "updated_at": self.updated_at,
             "run_started_at": self.run_started_at,
             "username_filter": self.username_filter,
+            "target_usernames": self.target_usernames,
             "resumed_from_user_id": self.resumed_from_user_id,
             "current_user_id": self.current_user_id,
             "current_username": self.current_username,
@@ -62,6 +64,7 @@ class SyncState:
             updated_at=payload.get("updated_at"),
             run_started_at=payload.get("run_started_at"),
             username_filter=payload.get("username_filter"),
+            target_usernames=payload.get("target_usernames"),
             resumed_from_user_id=payload.get("resumed_from_user_id"),
             current_user_id=payload.get("current_user_id"),
             current_username=payload.get("current_username"),
@@ -105,12 +108,18 @@ class SyncStateStore:
         self,
         *,
         username_filter: str | None,
+        target_usernames: list[str] | None,
     ) -> str | None:
         state = self.load()
         if state.status not in {"running", "failed"}:
             return None
         if not state.current_user_id:
             return None
+        normalized_targets = sorted(name.lower() for name in (target_usernames or []))
+        state_targets = sorted(name.lower() for name in (state.target_usernames or []))
+        if normalized_targets != state_targets:
+            if normalized_targets or state_targets:
+                return None
         if username_filter and state.current_username:
             if username_filter.lower() != str(state.current_username).lower():
                 return None
@@ -122,6 +131,7 @@ class SyncStateStore:
         self,
         *,
         username_filter: str | None,
+        target_usernames: list[str] | None,
         resumed_from_user_id: str | None,
     ) -> None:
         state = SyncState(
@@ -129,6 +139,7 @@ class SyncStateStore:
             updated_at=_utc_now(),
             run_started_at=_utc_now(),
             username_filter=username_filter,
+            target_usernames=target_usernames or None,
             resumed_from_user_id=resumed_from_user_id,
             phase="starting",
         )

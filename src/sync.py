@@ -48,37 +48,35 @@ class SyncService:
         self.downloader = downloader
         self.state_store = state_store
 
-    def run(self, *, username_filter: str | None = None) -> SyncSummary:
+    def run(self, *, target_usernames: list[str] | None = None) -> SyncSummary:
         """Run the archive sync and return aggregate counters."""
 
         summary = SyncSummary()
         run_id = self.db.start_sync_run()
         status = "success"
         resume_user_id = None
+        normalized_targets = [name.strip().lstrip("@") for name in (target_usernames or []) if name.strip()]
 
         try:
             if not self.settings.dry_run:
                 resume_user_id = self.state_store.should_resume_from(
-                    username_filter=username_filter
+                    username_filter=normalized_targets[0] if len(normalized_targets) == 1 else None,
+                    target_usernames=normalized_targets or None,
                 )
                 self.state_store.start_run(
-                    username_filter=username_filter,
+                    username_filter=normalized_targets[0] if len(normalized_targets) == 1 else None,
+                    target_usernames=normalized_targets or None,
                     resumed_from_user_id=resume_user_id,
                 )
 
-            following = self.api_client.get_following(
-                self.settings.x_user_id,
-                max_users=self.settings.max_users_per_run,
-            )
-            LOGGER.info("Loaded %s followed accounts", len(following))
+            users_to_process = self._load_users_to_process(normalized_targets or None)
+            LOGGER.info("Loaded %s account(s) for sync", len(users_to_process))
             if resume_user_id:
                 LOGGER.info("Resuming interrupted sync from user id %s", resume_user_id)
 
             should_skip_until_resume = resume_user_id is not None
-            for user in following:
+            for user in users_to_process:
                 username = user.get("username", "")
-                if username_filter and username.lower() != username_filter.lower():
-                    continue
                 if should_skip_until_resume:
                     if str(user.get("id")) != resume_user_id:
                         continue
@@ -141,6 +139,29 @@ class SyncService:
             )
 
         return summary
+
+    def _load_users_to_process(self, target_usernames: list[str] | None) -> list[dict[str, Any]]:
+        if target_usernames:
+            users = self.api_client.get_users_by_usernames(target_usernames)
+            requested = {username.lower() for username in target_usernames}
+            resolved = {str(user.get("username", "")).lower() for user in users}
+            missing = sorted(requested - resolved)
+            if missing:
+                raise XApiError(
+                    "Could not resolve these target usernames: " + ", ".join(missing)
+                )
+            return sorted(users, key=lambda item: str(item.get("username", "")).lower())
+
+        if not self.settings.x_user_id:
+            raise XApiError(
+                "X_USER_ID is required when syncing the full following list. "
+                "Set X_USER_ID or use TARGET_USERNAMES/--account."
+            )
+
+        return self.api_client.get_following(
+            self.settings.x_user_id,
+            max_users=self.settings.max_users_per_run,
+        )
 
     def _process_user(self, user: dict[str, Any], summary: SyncSummary) -> None:
         user_id = str(user["id"])
