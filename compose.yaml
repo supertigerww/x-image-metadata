@@ -5,7 +5,7 @@ services:
     env_file:
       - .env
     volumes:
-      - ./data:/app/data
-      - ./images:/app/images
+      - /vol1/1000/docker/assets/data:/app/data
+      - /vol1/1000/docker/assets/images:/app/images
       - ./logs:/app/logs
     command: ["sync"]
